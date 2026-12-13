@@ -27,13 +27,17 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,json}'],
+        // The label reader (about 14 MB) downloads the first time it's used, not at install.
+        globIgnores: ['ocr/**'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/world\.openfoodfacts\.org\/api\/v2\/product\//,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'off-products', expiration: { maxEntries: 500 } },
+            urlPattern: /\/ocr\/[^/]+$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr-engine', expiration: { maxEntries: 10 } },
           },
         ],
+        // Product lookups are deliberately not cached here: the browser cache isn't encrypted, and
+        // foods you log are already kept in the encrypted vault.
       },
     }),
   ],

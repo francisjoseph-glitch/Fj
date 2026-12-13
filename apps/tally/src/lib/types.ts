@@ -83,10 +83,17 @@ export interface Targets {
   carbs: number;
 }
 
+export interface OffAccount {
+  user: string;
+  password: string;
+}
+
 export interface Settings {
   energyUnit: EnergyUnit;
   /** Manual targets replace the calculated ones when set. */
   customTargets?: Targets | null;
+  /** Open Food Facts login for sharing new products. Stored only inside the encrypted vault. */
+  off?: OffAccount | null;
 }
 
 export interface AppState {

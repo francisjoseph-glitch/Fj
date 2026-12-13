@@ -1,10 +1,10 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { OffAccountSection } from '../components/OffAccountSection';
 import { ProfileForm } from '../components/ProfileForm';
+import { SecuritySection } from '../components/SecuritySection';
 import { NumberField, parseNum, Segmented, Sheet } from '../components/ui';
 import { AFCD_ATTRIBUTION } from '../lib/afcd';
-import { today } from '../lib/dates';
 import { calToKj, energyValue, formatEnergy } from '../lib/nutrition';
-import { exportState, parseState } from '../lib/storage';
 import { calculateTargets } from '../lib/targets';
 import type { EnergyUnit, Targets } from '../lib/types';
 import { useStore } from '../state/store';
@@ -14,38 +14,7 @@ export function Settings() {
   const unit = state.settings.energyUnit;
   const [editProfile, setEditProfile] = useState(false);
   const [editTargets, setEditTargets] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const calculated = state.profile ? calculateTargets(state.profile) : null;
-
-  function download() {
-    const blob = new Blob([exportState(state)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `tally-backup-${today()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
-
-  async function restore(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const next = parseState(JSON.parse(await file.text()));
-      if (!next.profile && next.entries.length === 0) throw new Error('empty');
-      if (!confirm(`Replace everything on this device with the backup (${next.entries.length} diary entries)?`)) return;
-      dispatch({ type: 'replaceAll', state: next });
-      setMessage('Backup restored.');
-    } catch {
-      setMessage("That file isn't a Tally backup.");
-    }
-  }
-
-  function wipe() {
-    if (!confirm('Delete all your Tally data from this device? This cannot be undone.')) return;
-    dispatch({ type: 'replaceAll', state: parseState({ version: 1 }) });
-  }
 
   return (
     <>
@@ -98,20 +67,9 @@ export function Settings() {
         )}
       </section>
 
-      <section className="card stack" aria-labelledby="data-title">
-        <h2 id="data-title">Your data</h2>
-        <p className="small muted">
-          Everything is stored on this device only. There's no account and nothing is sent anywhere except food searches and
-          barcode lookups to Open Food Facts. Back up now and then, especially before changing phones.
-        </p>
-        <div className="row">
-          <button className="btn" onClick={download}>Download backup</button>
-          <button className="btn" onClick={() => fileRef.current?.click()}>Restore backup</button>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={restore} />
-        </div>
-        {message && <p className="small" role="status">{message}</p>}
-        <button className="btn danger" onClick={wipe}>Delete all data</button>
-      </section>
+      <SecuritySection />
+
+      <OffAccountSection />
 
       <section className="card stack small muted" aria-labelledby="about-title">
         <h2 id="about-title" style={{ color: 'var(--ink)' }}>About</h2>

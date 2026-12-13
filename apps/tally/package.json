@@ -1,11 +1,13 @@
 {
   "name": "tally",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Free calorie and macro tracker with Australian food data. Runs in the browser and installs to the home screen.",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-ocr.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-ocr.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -13,10 +15,13 @@
     "data:afcd": "python3 scripts/build_afcd.py"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

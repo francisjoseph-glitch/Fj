@@ -1,8 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
-import { loadState, saveState } from '../lib/storage';
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode,
+} from 'react';
+import type { VaultKey } from '../lib/crypto';
 import { calculateTargets } from '../lib/targets';
 import type { AppState, Targets } from '../lib/types';
+import { writeVault } from '../lib/vault';
 import { reducer, type Action } from './reducer';
+
+/** Lock again after this long in the background. */
+export const AUTO_LOCK_MS = 5 * 60 * 1000;
 
 interface Store {
   state: AppState;
@@ -10,29 +16,86 @@ interface Store {
   targets: Targets | null;
   /** False when the browser refused to save (storage full or private mode). */
   saved: boolean;
+  vk: VaultKey;
+  /** Switch to a new key (after a passcode change) and re-encrypt straight away. */
+  rekey: (vk: VaultKey) => Promise<boolean>;
+  lock: () => void;
 }
 
 const StoreContext = createContext<Store | null>(null);
 
-export function StoreProvider({ children, initial }: { children: ReactNode; initial?: AppState }) {
-  const [state, dispatch] = useReducer(reducer, initial, (init) => init ?? loadState());
+export function StoreProvider({ children, initial, vaultKey, onLock }: {
+  children: ReactNode;
+  initial: AppState;
+  vaultKey: VaultKey;
+  onLock: () => void;
+}) {
+  const [state, dispatch] = useReducer(reducer, initial);
   const [saved, setSaved] = useState(true);
+  const [vk, setVk] = useState(vaultKey);
+  const latest = useRef(state);
+  const keyRef = useRef(vk);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const first = useRef(true);
+  latest.current = state;
+  keyRef.current = vk;
 
+  const flush = useCallback(async () => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    const ok = await writeVault(keyRef.current, latest.current);
+    setSaved(ok);
+    return ok;
+  }, []);
+
+  // Save (encrypted) shortly after each change.
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    setSaved(saveState(state));
-  }, [state]);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 250);
+  }, [state, flush]);
+
+  const lock = useCallback(() => {
+    flush().finally(onLock);
+  }, [flush, onLock]);
+
+  // Save when the app is hidden, and lock if it stayed hidden for a while.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        flush();
+      } else if (hiddenAt && Date.now() - hiddenAt > AUTO_LOCK_MS) {
+        lock();
+      }
+    };
+    const onPageHide = () => void flush();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [flush, lock]);
+
+  const rekey = useCallback(async (next: VaultKey) => {
+    keyRef.current = next;
+    setVk(next);
+    return flush();
+  }, [flush]);
 
   const targets = useMemo(() => {
     if (state.settings.customTargets) return state.settings.customTargets;
     return state.profile ? calculateTargets(state.profile) : null;
   }, [state.profile, state.settings.customTargets]);
 
-  const value = useMemo(() => ({ state, dispatch, targets, saved }), [state, targets, saved]);
+  const value = useMemo(() => ({ state, dispatch, targets, saved, vk, rekey, lock }), [state, targets, saved, vk, rekey, lock]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

@@ -1,9 +1,22 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { NumberField, parseNum, Segmented, Sheet } from '../components/ui';
 import { calToKj } from '../lib/nutrition';
 import { newId } from '../lib/id';
+import { checkColumn, isComplete, parseNip, type NipColumn } from '../lib/nip';
+import { photoForUpload, readTextFromPhoto } from '../lib/ocr';
+import { shareProduct } from '../lib/offWrite';
 import type { Food, Nutrients } from '../lib/types';
 import { useStore } from '../state/store';
+
+type OcrState =
+  | { kind: 'idle' }
+  | { kind: 'working'; text: string }
+  | { kind: 'done'; column: string; warnings: string[] }
+  | { kind: 'failed'; message: string };
+
+type ShareState = { kind: 'idle' } | { kind: 'sharing' } | { kind: 'failed'; message: string; food: Food };
+
+const filled = (col: NipColumn) => Object.values(col).filter((v) => v != null).length;
 
 type Basis = 'serve' | '100g';
 const FIELDS = ['energy', 'protein', 'fat', 'satFat', 'carbs', 'sugars', 'fibre', 'sodium'] as const;
@@ -26,14 +39,20 @@ function initialValues(edit: Food | undefined, unit: 'kJ' | 'Cal'): Record<Field
   };
 }
 
-export function CustomFoodForm({ barcode, name: initialName, edit, onBack, onSaved }: {
+export function CustomFoodForm({ barcode, name: initialName, edit, offHasProduct = false, onBack, onSaved }: {
   barcode?: string;
   name?: string;
   edit?: Food;
+  /** True when Open Food Facts has the product but not its nutrition. */
+  offHasProduct?: boolean;
   onBack: () => void;
   onSaved: (food: Food) => void;
 }) {
   const { state, dispatch } = useStore();
+  const account = state.settings.off ?? null;
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [ocr, setOcr] = useState<OcrState>({ kind: 'idle' });
   const unit = state.settings.energyUnit;
   const editServing = edit?.servings.find((s) => s.label !== '100 g');
   const [name, setName] = useState(edit?.name ?? initialName ?? '');
@@ -44,6 +63,45 @@ export function CustomFoodForm({ barcode, name: initialName, edit, onBack, onSav
   const [basis, setBasis] = useState<Basis>(edit ? '100g' : 'serve');
   const [values, setValues] = useState(() => initialValues(edit, unit));
   const set = (k: FieldKey) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
+  const canShare = Boolean(code && !edit);
+  const [share, setShare] = useState(Boolean(account) && canShare);
+  const [sharePhoto, setSharePhoto] = useState(true);
+  const [shareState, setShareState] = useState<ShareState>({ kind: 'idle' });
+
+  async function fillFromPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhoto(file);
+    setOcr({ kind: 'working', text: 'Loading the reader…' });
+    try {
+      const text = await readTextFromPhoto(file, (stage, f) =>
+        setOcr({ kind: 'working', text: stage === 'reading' ? `Reading the panel… ${Math.round(f * 100)}%` : 'Loading the reader…' }),
+      );
+      const nip = parseNip(text);
+      const useServe = !isComplete(nip.per100) && (isComplete(nip.perServe) || filled(nip.perServe) > filled(nip.per100));
+      const col = useServe ? nip.perServe : nip.per100;
+      if (filled(col) === 0) {
+        setOcr({ kind: 'failed', message: "Couldn't find a nutrition panel in that photo. Try again closer up, straight on and without glare, or type the numbers in." });
+        return;
+      }
+      const r = (v: number | undefined, d = 1) => (v == null ? '' : String(Math.round(v * 10 ** d) / 10 ** d));
+      setValues((s) => ({
+        ...s,
+        energy: col.kj == null ? s.energy : r(unit === 'kJ' ? col.kj : col.kj / 4.184, 0),
+        protein: r(col.protein) || s.protein,
+        fat: r(col.fat) || s.fat,
+        satFat: r(col.satFat) || s.satFat,
+        carbs: r(col.carbs) || s.carbs,
+        sugars: r(col.sugars) || s.sugars,
+        fibre: r(col.fibre) || s.fibre,
+        sodium: r(col.sodium, 0) || s.sodium,
+      }));
+      if (nip.servingGrams) setServeGrams(String(nip.servingGrams));
+      setBasis(useServe ? 'serve' : '100g');
+      setOcr({ kind: 'done', column: useServe ? 'per serve' : 'per 100 g', warnings: useServe ? checkColumn(col, false) : nip.warnings });
+    } catch {
+      setOcr({ kind: 'failed', message: "The reader couldn't start on this phone. Type the numbers in instead." });
+    }
+  }
 
   const serve = parseNum(serveGrams);
   const energy = parseNum(values.energy);
@@ -57,9 +115,9 @@ export function CustomFoodForm({ barcode, name: initialName, edit, onBack, onSav
     (!needsServe || (serve != null && serve > 0)) &&
     (serve == null || serve > 0);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!valid) return;
+    if (!valid || shareState.kind === 'sharing') return;
     const factor = needsServe ? 100 / serve! : 1;
     const opt = (v: string) => {
       const n = parseNum(v);
@@ -87,6 +145,16 @@ export function CustomFoodForm({ barcode, name: initialName, edit, onBack, onSav
       servings,
     };
     dispatch({ type: 'saveCustomFood', food });
+    if (share && account && canShare) return runShare(food);
+    onSaved(food);
+  }
+
+  async function runShare(food: Food) {
+    if (!account) return onSaved(food);
+    setShareState({ kind: 'sharing' });
+    const upload = sharePhoto && photo ? await photoForUpload(photo).catch(() => null) : null;
+    const result = await shareProduct(food, account, { isNew: !offHasProduct, photo: upload });
+    if (!result.ok) return setShareState({ kind: 'failed', message: result.message, food });
     onSaved(food);
   }
 
@@ -105,6 +173,22 @@ export function CustomFoodForm({ barcode, name: initialName, edit, onBack, onSav
           <NumberField label="Serving size" suffix="g" value={serveGrams} onChange={setServeGrams} />
         </div>
         {code && <p className="small muted">Barcode {code}. Scanning it will find this food.</p>}
+        {!edit && (
+          <div className="stack tight">
+            <button type="button" className="btn block" onClick={() => photoInput.current?.click()} disabled={ocr.kind === 'working'}>
+              {photo ? 'Retake nutrition panel photo' : 'Fill from a photo of the nutrition panel'}
+            </button>
+            <input ref={photoInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { fillFromPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+            {ocr.kind === 'working' && <p className="small muted" aria-live="polite">{ocr.text}</p>}
+            {ocr.kind === 'failed' && <p className="notice">{ocr.message}</p>}
+            {ocr.kind === 'done' && (
+              <div className={ocr.warnings.length ? 'notice' : 'small muted'} aria-live="polite">
+                Filled from the {ocr.column} column. Check each number against the pack before saving.
+                {ocr.warnings.length > 0 && <ul>{ocr.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+              </div>
+            )}
+          </div>
+        )}
         <div className="field">
           <span>Values from the nutrition panel</span>
           <Segmented<Basis>
@@ -128,9 +212,38 @@ export function CustomFoodForm({ barcode, name: initialName, edit, onBack, onSav
           <NumberField label="Sodium" suffix="mg" value={values.sodium} onChange={set('sodium')} />
         </div>
         {needsServe && (serve == null || serve <= 0) && <p className="small muted">Add the serving size to save per-serve values.</p>}
-        <button className="btn primary block" type="submit" disabled={!valid}>
-          Save food
-        </button>
+        {canShare && account && (
+          <div className="stack tight">
+            <label className="check">
+              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+              <span>Share this product to Open Food Facts as {account.user}</span>
+            </label>
+            {share && photo && (
+              <label className="check">
+                <input type="checkbox" checked={sharePhoto} onChange={(e) => setSharePhoto(e.target.checked)} />
+                <span>Include the nutrition panel photo</span>
+              </label>
+            )}
+            {share && <p className="small muted">Only the name, brand, barcode, nutrition and photo are shared. Nothing about you or your diary.</p>}
+          </div>
+        )}
+        {canShare && !account && (
+          <p className="small muted">Want this product to scan for everyone? Add your free Open Food Facts account in Settings and Tally can share new products for you.</p>
+        )}
+        {shareState.kind === 'failed' && (
+          <div className="notice error stack tight">
+            <span>Saved on your phone, but sharing failed. {shareState.message}</span>
+            <div className="row">
+              <button type="button" className="btn" onClick={() => runShare(shareState.food)}>Try again</button>
+              <button type="button" className="btn primary" onClick={() => onSaved(shareState.food)}>Continue</button>
+            </div>
+          </div>
+        )}
+        {shareState.kind !== 'failed' && (
+          <button className="btn primary block" type="submit" disabled={!valid || shareState.kind === 'sharing'}>
+            {shareState.kind === 'sharing' ? 'Sharing to Open Food Facts…' : share && account && canShare ? 'Save and share' : 'Save food'}
+          </button>
+        )}
         {edit && (
           <button
             type="button"

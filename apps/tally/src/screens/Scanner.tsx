@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Sheet } from '../components/ui';
+import { decodeBarcodeFromImage, findLocalByBarcode } from '../lib/barcode';
 import { isBarcode, lookupBarcode } from '../lib/off';
 import type { Food } from '../lib/types';
+import { useStore } from '../state/store';
 
 type Status =
   | { kind: 'starting' }
@@ -9,7 +11,9 @@ type Status =
   | { kind: 'no-camera'; reason: string }
   | { kind: 'looking-up'; code: string }
   | { kind: 'missing'; code: string; name?: string; incomplete: boolean }
-  | { kind: 'error'; code: string };
+  | { kind: 'error'; code: string }
+  | { kind: 'reading-photo' }
+  | { kind: 'photo-failed' };
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
 
@@ -72,9 +76,12 @@ export function Scanner({ initialCode, onBack, onFound, onCreate }: {
   initialCode?: string;
   onBack: () => void;
   onFound: (food: Food) => void;
-  onCreate: (barcode: string, name?: string) => void;
+  onCreate: (barcode: string, name: string | undefined, offHasProduct: boolean) => void;
 }) {
+  const { state } = useStore();
   const video = useRef<HTMLVideoElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const localFoods = useRef([...state.customFoods, ...state.recentFoods]);
   const stopRef = useRef<(() => void) | null>(null);
   const busy = useRef(false);
   const [status, setStatus] = useState<Status>({ kind: 'starting' });
@@ -87,6 +94,12 @@ export function Scanner({ initialCode, onBack, onFound, onCreate }: {
       stopRef.current?.();
       stopRef.current = null;
       navigator.vibrate?.(40);
+      // Foods you've saved come first, so products you added scan instantly, even offline.
+      const local = findLocalByBarcode(localFoods.current, code);
+      if (local) {
+        busy.current = false;
+        return onFound(local);
+      }
       setStatus({ kind: 'looking-up', code });
       try {
         const result = await lookupBarcode(code);
@@ -124,6 +137,16 @@ export function Scanner({ initialCode, onBack, onFound, onCreate }: {
     };
   }, [initialCode, lookup]);
 
+  async function fromPhoto(file: File | undefined) {
+    if (!file) return;
+    stopRef.current?.();
+    stopRef.current = null;
+    setStatus({ kind: 'reading-photo' });
+    const code = await decodeBarcodeFromImage(file).catch(() => null);
+    if (code && isBarcode(code)) lookup(code);
+    else setStatus({ kind: 'photo-failed' });
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (isBarcode(manual)) lookup(manual.trim());
@@ -140,6 +163,12 @@ export function Scanner({ initialCode, onBack, onFound, onCreate }: {
           <p className="status">{status.kind === 'starting' ? 'Starting camera…' : 'Point at a barcode'}</p>
         </div>
         {status.kind === 'no-camera' && <p className="notice">{status.reason}</p>}
+        {status.kind === 'reading-photo' && <p className="muted" aria-live="polite">Reading the barcode in your photo…</p>}
+        {status.kind === 'photo-failed' && (
+          <p className="notice">Couldn't find a barcode in that photo. Get closer so the barcode fills most of the picture, keep it in focus, and avoid glare.</p>
+        )}
+        <button className="btn block" onClick={() => photoRef.current?.click()}>Take a photo of the barcode instead</button>
+        <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { fromPhoto(e.target.files?.[0]); e.target.value = ''; }} />
         {status.kind === 'looking-up' && <p className="muted" aria-live="polite">Looking up {status.code}…</p>}
         {status.kind === 'error' && (
           <p className="notice error">
@@ -153,8 +182,8 @@ export function Scanner({ initialCode, onBack, onFound, onCreate }: {
                 ? `${status.name ?? 'This product'} is in Open Food Facts, but without full nutrition information.`
                 : `Barcode ${status.code} isn't in Open Food Facts yet.`}
             </p>
-            <p className="muted small">Add it from the nutrition panel on the pack and it'll scan straight away next time.</p>
-            <button className="btn primary block" onClick={() => onCreate(status.code, status.name)}>
+            <p className="muted small">Snap the nutrition panel and Tally fills in the numbers for you to check. It'll scan straight away next time.</p>
+            <button className="btn primary block" onClick={() => onCreate(status.code, status.name, status.incomplete)}>
               Create this food
             </button>
           </div>

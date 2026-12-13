@@ -16,7 +16,7 @@ type View =
   | { kind: 'food'; food: Food }
   | { kind: 'scan' }
   | { kind: 'quick' }
-  | { kind: 'custom'; barcode?: string; name?: string; edit?: Food };
+  | { kind: 'custom'; barcode?: string; name?: string; edit?: Food; offHasProduct?: boolean };
 
 type Online = { status: 'idle' } | { status: 'loading' } | { status: 'done'; foods: Food[]; query: string } | { status: 'error' };
 
@@ -74,7 +74,7 @@ export function AddFood({ date, meal, onClose }: { date: string; meal: Meal; onC
         initialCode={isBarcode(query) ? query.trim() : undefined}
         onBack={back}
         onFound={(food) => setView({ kind: 'food', food })}
-        onCreate={(barcode, name) => setView({ kind: 'custom', barcode, name })}
+        onCreate={(barcode, name, offHasProduct) => setView({ kind: 'custom', barcode, name, offHasProduct })}
       />
     );
   }
@@ -85,6 +85,7 @@ export function AddFood({ date, meal, onClose }: { date: string; meal: Meal; onC
         barcode={view.barcode}
         name={view.name ?? (view.edit ? undefined : query.trim())}
         edit={view.edit}
+        offHasProduct={view.offHasProduct}
         onBack={back}
         onSaved={(food) => setView({ kind: 'food', food })}
       />
