@@ -1,0 +1,3 @@
+public/ocr/
+*.tsbuildinfo
+.claude-flow/
