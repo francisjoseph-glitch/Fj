@@ -98,8 +98,8 @@ export function Ring({ value, max, size = 112, children }: { value: number; max:
   const pct = max > 0 ? Math.min(1, value / max) : 0;
   const over = max > 0 && value > max;
   return (
-    <div style={{ position: 'relative', width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+    <div className="ring" style={{ width: `${size / 16}rem` }}>
+      <svg width="100%" height="100%" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
@@ -113,7 +113,7 @@ export function Ring({ value, max, size = 112, children }: { value: number; max:
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </svg>
-      <div className="ring-label" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+      <div className="ring-label">
         <div>{children}</div>
       </div>
     </div>

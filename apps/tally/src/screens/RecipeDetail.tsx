@@ -44,7 +44,7 @@ export function RecipeDetail({ recipe, onClose, onEdit }: { recipe: ResolvedReci
         {recipe.blurb && <p>{recipe.blurb}</p>}
         <p className="small muted">
           Serves {recipe.serves}
-          {recipe.minutes ? ` · ${recipe.minutes} min` : ''}
+          {recipe.minutes ? ` · ${recipe.minutes}\u00a0min` : ''}
           {recipe.tags.length ? ` · ${recipe.tags.join(', ')}` : ''}
         </p>
 

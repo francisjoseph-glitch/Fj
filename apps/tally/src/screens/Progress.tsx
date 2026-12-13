@@ -90,26 +90,25 @@ export function Progress() {
           <h2 id="week-title">Last 7 days</h2>
           {logged.length > 0 && <span className="small muted">Average {formatEnergy(avg, unit)}</span>}
         </div>
-        <svg className="chart" viewBox="0 0 320 140" role="img" aria-label="Energy eaten each day this week">
+        <svg className="chart" viewBox="0 0 322 112" role="img" aria-label="Energy eaten each day this week">
           {targets && (
-            <line x1={0} x2={320} y1={10 + (1 - targets.kj / maxKj) * 100} y2={10 + (1 - targets.kj / maxKj) * 100} stroke="var(--accent)" strokeDasharray="4 4" />
+            <line x1={0} x2={322} y1={10 + (1 - targets.kj / maxKj) * 100} y2={10 + (1 - targets.kj / maxKj) * 100} stroke="var(--accent)" strokeDasharray="4 4" />
           )}
           {week.map((d, i) => {
             const h = (d.kj / maxKj) * 100;
             const over = targets ? d.kj > targets.kj * 1.05 : false;
             return (
-              <g key={d.date}>
-                <rect x={i * 46 + 8} y={110 - h} width={30} height={h} rx={6} fill={over ? 'var(--danger)' : 'var(--brand)'} opacity={d.kj ? 1 : 0.15} />
-                <text x={i * 46 + 23} y={128} textAnchor="middle">
-                  {new Date(d.date + 'T00:00').toLocaleDateString('en-AU', { weekday: 'narrow' })}
-                </text>
-                {d.kj > 0 && (
-                  <title>{`${friendlyDate(d.date)}: ${energyValue(d.kj, unit)} ${unit}`}</title>
-                )}
-              </g>
+              <rect key={d.date} x={i * 46 + 8} y={110 - h} width={30} height={h} rx={6} fill={over ? 'var(--danger)' : 'var(--brand)'} opacity={d.kj ? 1 : 0.15}>
+                {d.kj > 0 && <title>{`${friendlyDate(d.date)}: ${energyValue(d.kj, unit)} ${unit}`}</title>}
+              </rect>
             );
           })}
         </svg>
+        <div className="chart-days" aria-hidden="true">
+          {week.map((d) => (
+            <span key={d.date}>{new Date(d.date + 'T00:00').toLocaleDateString('en-AU', { weekday: 'narrow' })}</span>
+          ))}
+        </div>
         {targets && <p className="small muted">Dashed line is your daily target of {formatEnergy(targets.kj, unit)}.</p>}
       </section>
 

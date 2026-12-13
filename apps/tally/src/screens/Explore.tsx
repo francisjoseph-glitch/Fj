@@ -77,8 +77,8 @@ export function Explore() {
                   {state.bookmarks.includes(r.id) && <span className="star on" aria-label="Saved"><Icon name="star" /></span>}
                 </div>
                 <span className="small muted">
-                  {energyValue(n.kj, unit).toLocaleString('en-AU')} {unit} a serve · P {Math.round(n.protein)} g
-                  {r.minutes ? ` · ${r.minutes} min` : ''}
+                  {energyValue(n.kj, unit).toLocaleString('en-AU')}{'\u00a0'}{unit} a serve · P{'\u00a0'}{Math.round(n.protein)}{'\u00a0'}g
+                  {r.minutes ? ` · ${r.minutes}\u00a0min` : ''}
                   {r.mine ? ' · Mine' : ''}
                 </span>
               </button>
@@ -93,7 +93,7 @@ export function Explore() {
           {WORKOUTS.map((w) => (
             <button key={w.id} className="card recipe-card" onClick={() => setWorkout(w)}>
               <span className="name">{w.name}</span>
-              <span className="small muted">{workoutMinutes(w)} min · {w.level} · {w.focus}</span>
+              <span className="small muted">{workoutMinutes(w)}{'\u00a0'}min · {w.level} · {w.focus}</span>
               <span className="small">{w.blurb}</span>
             </button>
           ))}
