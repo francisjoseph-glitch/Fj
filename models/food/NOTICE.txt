@@ -1,0 +1,9 @@
+Food photo classifier used by Tally's Meal Scan.
+
+Model: AIY Vision Classifier, food_V1 (MobileNet V1), Google LLC.
+Licence: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Source: https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1
+
+Changes: converted from TensorFlow Lite to model.json (layer list and labels) and
+weights.bin (float16 weights, float32 biases) by scripts/build_food_model.py, so it can
+run in the browser without a machine learning library. The weights are otherwise unchanged.
