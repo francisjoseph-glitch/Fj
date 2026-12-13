@@ -1,4 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { DigestsCard } from '../components/DigestsCard';
+import { ExportCard } from '../components/ExportCard';
+import { InsightsCard } from '../components/InsightsCard';
 import { Icon, NumberField, parseNum } from '../components/ui';
 import { WeightChart } from '../components/WeightChart';
 import { addDays, friendlyDate, isValidISODate, today } from '../lib/dates';
@@ -109,6 +112,10 @@ export function Progress() {
         </svg>
         {targets && <p className="small muted">Dashed line is your daily target of {formatEnergy(targets.kj, unit)}.</p>}
       </section>
+
+      <DigestsCard />
+      <InsightsCard />
+      <ExportCard />
     </>
   );
 }

@@ -8,6 +8,7 @@ export const ACTIVITIES = [
   { id: 'walk', name: 'Walking, moderate pace (about 5 km/h)', met: 3.5 },
   { id: 'walk-brisk', name: 'Walking, brisk (about 6.5 km/h)', met: 5.0 },
   { id: 'hike', name: 'Hiking', met: 6.0 },
+  { id: 'jog-walk', name: 'Jog and walk intervals', met: 6.0 },
   { id: 'run-8', name: 'Running, 8 km/h', met: 8.3 },
   { id: 'run-10', name: 'Running, 10 km/h', met: 9.8 },
   { id: 'run-12', name: 'Running, 12 km/h', met: 11.5 },
