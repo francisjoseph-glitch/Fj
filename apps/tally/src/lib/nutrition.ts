@@ -6,7 +6,7 @@ export const KJ_PER_CAL = 4.184;
 
 export const ZERO: Nutrients = { kj: 0, protein: 0, fat: 0, carbs: 0 };
 
-const OPTIONAL = ['satFat', 'sugars', 'fibre', 'sodium'] as const;
+const OPTIONAL = ['satFat', 'sugars', 'fibre', 'sodium', 'polyols'] as const;
 
 /** Nutrients for `grams` of a food given its per-100 g values. */
 export function scale(per100g: Nutrients, grams: number): Nutrients {

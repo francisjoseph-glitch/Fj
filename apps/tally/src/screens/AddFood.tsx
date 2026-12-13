@@ -7,6 +7,9 @@ import { searchFoods } from '../lib/search';
 import { MEAL_LABELS, type Food, type Meal } from '../lib/types';
 import { useStore } from '../state/store';
 import { CustomFoodForm } from './CustomFoodForm';
+import { FoodLists } from './FoodLists';
+import { MealScan } from './MealScan';
+import { VoiceLog } from './VoiceLog';
 import { FoodDetail } from './FoodDetail';
 import { QuickAdd } from './QuickAdd';
 import { Scanner } from './Scanner';
@@ -16,6 +19,9 @@ type View =
   | { kind: 'food'; food: Food }
   | { kind: 'scan' }
   | { kind: 'quick' }
+  | { kind: 'voice' }
+  | { kind: 'lists' }
+  | { kind: 'mealscan' }
   | { kind: 'custom'; barcode?: string; name?: string; edit?: Food; offHasProduct?: boolean };
 
 type Online = { status: 'idle' } | { status: 'loading' } | { status: 'done'; foods: Food[]; query: string } | { status: 'error' };
@@ -79,6 +85,9 @@ export function AddFood({ date, meal, onClose }: { date: string; meal: Meal; onC
     );
   }
   if (view.kind === 'quick') return <QuickAdd date={date} meal={meal} onBack={back} onDone={close} />;
+  if (view.kind === 'voice') return <VoiceLog date={date} meal={meal} onBack={back} onDone={close} />;
+  if (view.kind === 'lists') return <FoodLists date={date} meal={meal} onBack={back} onDone={close} />;
+  if (view.kind === 'mealscan') return <MealScan date={date} meal={meal} onBack={back} onDone={close} />;
   if (view.kind === 'custom') {
     return (
       <CustomFoodForm
@@ -114,6 +123,15 @@ export function AddFood({ date, meal, onClose }: { date: string; meal: Meal; onC
       <div className="actions" style={{ marginTop: 12 }}>
         <button className="btn" onClick={() => setView({ kind: 'scan' })}>
           <Icon name="scan" /> Scan barcode
+        </button>
+        <button className="btn" onClick={() => setView({ kind: 'mealscan' })}>
+          <Icon name="camera" /> Meal scan
+        </button>
+        <button className="btn" onClick={() => setView({ kind: 'voice' })}>
+          <Icon name="mic" /> Voice
+        </button>
+        <button className="btn" onClick={() => setView({ kind: 'lists' })}>
+          <Icon name="list" /> Food lists
         </button>
         <button className="btn" onClick={() => setView({ kind: 'quick' })}>
           <Icon name="bolt" /> Quick add
@@ -168,7 +186,7 @@ export function AddFood({ date, meal, onClose }: { date: string; meal: Meal; onC
   );
 }
 
-const SOURCE_LABEL: Record<Food['source'], string> = { afcd: 'Generic', off: 'Product', custom: 'Mine' };
+const SOURCE_LABEL: Record<Food['source'], string> = { afcd: 'Generic', off: 'Product', custom: 'Mine', recipe: 'Recipe' };
 
 function FoodRow({ food, unit, onPick }: { food: Food; unit: 'kJ' | 'Cal'; onPick: () => void }) {
   const serving = food.servings[0];

@@ -9,9 +9,11 @@ export interface Nutrients {
   fibre?: number | null;
   /** Milligrams. */
   sodium?: number | null;
+  /** Sugar alcohols counted inside `carbs`, where the label lists them. Used for net carbs. */
+  polyols?: number | null;
 }
 
-export type FoodSource = 'afcd' | 'off' | 'custom';
+export type FoodSource = 'afcd' | 'off' | 'custom' | 'recipe';
 
 export interface Serving {
   label: string;
@@ -53,6 +55,52 @@ export interface DiaryEntry {
   servingLabel?: string;
   nutrients: Nutrients;
   createdAt: number;
+  /** Local time eaten, HH:MM. Set automatically when logging for today. */
+  time?: string;
+}
+
+export interface ExerciseEntry {
+  id: string;
+  date: string;
+  time?: string;
+  name: string;
+  minutes: number;
+  /** Energy burned above resting, in kJ. */
+  kj: number;
+  activityId?: string;
+}
+
+export interface FoodListItem {
+  food: Food;
+  grams: number;
+  servingLabel?: string;
+}
+
+export interface FoodList {
+  id: string;
+  name: string;
+  items: FoodListItem[];
+}
+
+export interface FastEntry {
+  id: string;
+  /** Epoch milliseconds. */
+  start: number;
+  end?: number | null;
+  goalHours: number;
+}
+
+export interface RecipeIngredient {
+  food: Food;
+  grams: number;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  serves: number;
+  ingredients: RecipeIngredient[];
+  method?: string;
 }
 
 export interface WeightEntry {
@@ -83,6 +131,31 @@ export interface Targets {
   carbs: number;
 }
 
+/** Percentage of the day's target for each meal. Each set of four adds up to 100. */
+export interface MealGoals {
+  energy: Record<Meal, number>;
+  protein: Record<Meal, number>;
+  carbs: Record<Meal, number>;
+  fat: Record<Meal, number>;
+}
+
+/** Day of the week as JavaScript numbers it: 0 is Sunday. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export type Dashboard = 'macros' | 'heart' | 'carbs';
+
+export interface ExerciseSettings {
+  /** Share of exercise energy added back to the day's allowance, 0 to 100. */
+  addBackPct: number;
+  /** Raise protein, fat and carb targets in proportion too. */
+  scaleMacros: boolean;
+}
+
+export interface FastingSettings {
+  show: boolean;
+  goalHours: number;
+}
+
 export interface OffAccount {
   user: string;
   password: string;
@@ -94,6 +167,13 @@ export interface Settings {
   customTargets?: Targets | null;
   /** Open Food Facts login for sharing new products. Stored only inside the encrypted vault. */
   off?: OffAccount | null;
+  /** Targets for particular days of the week, replacing the everyday ones. */
+  dayTargets?: Partial<Record<Weekday, Targets>> | null;
+  mealGoals?: MealGoals | null;
+  exercise?: ExerciseSettings;
+  netCarbs?: boolean;
+  dashboard?: Dashboard;
+  fasting?: FastingSettings;
 }
 
 export interface AppState {
@@ -105,4 +185,11 @@ export interface AppState {
   customFoods: Food[];
   /** Foods the user has logged, most recent first, for quick re-adding. */
   recentFoods: Food[];
+  exercises: ExerciseEntry[];
+  foodLists: FoodList[];
+  fasts: FastEntry[];
+  /** Recipes the user has built. */
+  recipes: Recipe[];
+  /** Saved recipe ids, both Tally's and the user's own. */
+  bookmarks: string[];
 }

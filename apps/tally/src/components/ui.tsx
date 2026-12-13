@@ -141,6 +141,17 @@ const PATHS: Record<string, string> = {
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   trash: 'M5 7h14M10 11v6M14 11v6M7 7l1 13h8l1-13M9 7V4h6v3',
+  clock: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
+  mic: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  run: 'M13 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM7 21l3-6 3 2v5M10 15l1-5 4 2 3-1M8 11l3-1',
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  explore: 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z',
+  check: 'M5 12l5 5 9-10',
+  play: 'M7 4l12 8-12 8z',
+  pause: 'M8 5v14M16 5v14',
 };
 
 export function Icon({ name }: { name: keyof typeof PATHS | string }) {

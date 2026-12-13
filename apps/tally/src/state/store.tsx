@@ -2,6 +2,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode,
 } from 'react';
 import type { VaultKey } from '../lib/crypto';
+import { targetsForDate, withExercise, type DayTargets } from '../lib/goals';
 import { calculateTargets } from '../lib/targets';
 import type { AppState, Targets } from '../lib/types';
 import { writeVault } from '../lib/vault';
@@ -13,7 +14,10 @@ export const AUTO_LOCK_MS = 5 * 60 * 1000;
 interface Store {
   state: AppState;
   dispatch: Dispatch<Action>;
+  /** Everyday targets, before weekday overrides and exercise. */
   targets: Targets | null;
+  /** A date's targets: weekday override, plus any exercise added back. */
+  targetsFor: (date: string) => DayTargets | null;
   /** False when the browser refused to save (storage full or private mode). */
   saved: boolean;
   vk: VaultKey;
@@ -95,7 +99,19 @@ export function StoreProvider({ children, initial, vaultKey, onLock }: {
     return state.profile ? calculateTargets(state.profile) : null;
   }, [state.profile, state.settings.customTargets]);
 
-  const value = useMemo(() => ({ state, dispatch, targets, saved, vk, rekey, lock }), [state, targets, saved, vk, rekey, lock]);
+  const targetsFor = useCallback(
+    (date: string): DayTargets | null => {
+      if (!targets) return null;
+      const exerciseKj = state.exercises.filter((x) => x.date === date).reduce((t, x) => t + x.kj, 0);
+      return withExercise(targetsForDate(date, targets, state.settings), exerciseKj, state.settings.exercise);
+    },
+    [targets, state.exercises, state.settings],
+  );
+
+  const value = useMemo(
+    () => ({ state, dispatch, targets, targetsFor, saved, vk, rekey, lock }),
+    [state, targets, targetsFor, saved, vk, rekey, lock],
+  );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

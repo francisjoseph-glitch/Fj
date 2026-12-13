@@ -37,3 +37,38 @@ export function friendlyDate(iso: string, now = today()): string {
     month: 'short',
   });
 }
+
+/** Local time as HH:MM. */
+export function timeOf(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+export function nowTime(): string {
+  return timeOf(new Date());
+}
+
+export function isValidTime(s: unknown): s is string {
+  return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+}
+
+/** "7:05 am" style, for display. */
+export function friendlyTime(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const suffix = h < 12 ? 'am' : 'pm';
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+/** Monday of the week containing `iso` (Australian weeks start on Monday). */
+export function weekStart(iso: string): string {
+  const day = parseISODate(iso).getDay();
+  return addDays(iso, -((day + 6) % 7));
+}
+
+export function weekdayOf(iso: string): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+  return parseISODate(iso).getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6;
+}
+
+/** Days from a to b, inclusive of neither end's time zone quirks. */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((parseISODate(b).getTime() - parseISODate(a).getTime()) / 86_400_000);
+}

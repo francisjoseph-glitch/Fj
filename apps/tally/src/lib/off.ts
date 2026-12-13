@@ -83,6 +83,9 @@ export function parseProduct(p: Raw): Food | null {
     fibre: num(n['fiber_100g']),
     sodium: sodiumG != null ? Math.round(sodiumG * 1000) : null,
   };
+  // Sugar alcohols sit inside the carbohydrate figure on labels that list them.
+  const polyols = num(n['polyols_100g']);
+  if (polyols != null && polyols > 0 && polyols <= carbs) macros.polyols = polyols;
   const energy = resolveEnergy(n, macros);
   if (!energy) return null;
 

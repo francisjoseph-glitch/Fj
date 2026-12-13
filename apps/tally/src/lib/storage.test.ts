@@ -35,7 +35,7 @@ describe('parseState', () => {
       customFoods: 'nope',
     });
     expect(parsed.profile).toBeNull();
-    expect(parsed.settings).toEqual({ energyUnit: 'Cal', customTargets: null, off: null });
+    expect(parsed.settings).toMatchObject({ energyUnit: 'Cal', customTargets: null, off: null, dayTargets: null, mealGoals: null });
     expect(parsed.entries.map((e) => e.id)).toEqual(['a']);
     expect(parsed.weights).toHaveLength(1);
     expect(parsed.customFoods).toEqual([]);

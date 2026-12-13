@@ -1,12 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { OffAccountSection } from '../components/OffAccountSection';
 import { ProfileForm } from '../components/ProfileForm';
 import { SecuritySection } from '../components/SecuritySection';
-import { NumberField, parseNum, Segmented, Sheet } from '../components/ui';
+import { GoalsSection } from '../components/GoalsSection';
+import { TargetsSheet } from '../components/TargetsSheet';
+import { Segmented, Sheet } from '../components/ui';
 import { AFCD_ATTRIBUTION } from '../lib/afcd';
-import { calToKj, energyValue, formatEnergy } from '../lib/nutrition';
+import { formatEnergy } from '../lib/nutrition';
 import { calculateTargets } from '../lib/targets';
-import type { EnergyUnit, Targets } from '../lib/types';
+import type { EnergyUnit } from '../lib/types';
 import { useStore } from '../state/store';
 
 export function Settings() {
@@ -67,6 +69,8 @@ export function Settings() {
         )}
       </section>
 
+      <GoalsSection />
+
       <SecuritySection />
 
       <OffAccountSection />
@@ -106,43 +110,5 @@ export function Settings() {
         />
       )}
     </>
-  );
-}
-
-function TargetsSheet({ unit, initial, onClose, onSave }: {
-  unit: EnergyUnit;
-  initial: Targets | null;
-  onClose: () => void;
-  onSave: (t: Targets) => void;
-}) {
-  const [energy, setEnergy] = useState(initial ? String(energyValue(initial.kj, unit)) : '');
-  const [protein, setProtein] = useState(initial ? String(initial.protein) : '');
-  const [fat, setFat] = useState(initial ? String(initial.fat) : '');
-  const [carbs, setCarbs] = useState(initial ? String(initial.carbs) : '');
-  const e = parseNum(energy);
-  const kj = e == null ? null : unit === 'kJ' ? e : calToKj(e);
-  const p = parseNum(protein);
-  const f = parseNum(fat);
-  const c = parseNum(carbs);
-  const valid = kj != null && kj >= 1000 && kj <= 40000 && p != null && f != null && c != null;
-
-  function submit(ev: FormEvent) {
-    ev.preventDefault();
-    if (valid) onSave({ kj: Math.round(kj!), protein: p!, fat: f!, carbs: c! });
-  }
-
-  return (
-    <Sheet title="My own targets" onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <p className="small muted">Use this if a dietitian or coach has given you numbers.</p>
-        <NumberField label="Energy" suffix={unit} value={energy} onChange={setEnergy} />
-        <div className="grid-3">
-          <NumberField label="Protein" suffix="g" value={protein} onChange={setProtein} />
-          <NumberField label="Fat" suffix="g" value={fat} onChange={setFat} />
-          <NumberField label="Carbs" suffix="g" value={carbs} onChange={setCarbs} />
-        </div>
-        <button className="btn primary block" type="submit" disabled={!valid}>Save targets</button>
-      </form>
-    </Sheet>
   );
 }

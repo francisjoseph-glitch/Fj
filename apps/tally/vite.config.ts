@@ -27,13 +27,19 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,json}'],
-        // The label reader (about 14 MB) downloads the first time it's used, not at install.
-        globIgnores: ['ocr/**'],
+        // The label reader (about 14 MB) and the meal scan model (about 11 MB) download the first
+        // time they're used, not at install.
+        globIgnores: ['ocr/**', 'models/**'],
         runtimeCaching: [
           {
             urlPattern: /\/ocr\/[^/]+$/,
             handler: 'CacheFirst',
             options: { cacheName: 'ocr-engine', expiration: { maxEntries: 10 } },
+          },
+          {
+            urlPattern: /\/models\/food\/[^/]+$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'food-model', expiration: { maxEntries: 5 } },
           },
         ],
         // Product lookups are deliberately not cached here: the browser cache isn't encrypted, and
@@ -41,6 +47,7 @@ export default defineConfig({
       },
     }),
   ],
+  worker: { format: 'es' },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
